@@ -1,0 +1,92 @@
+[
+  {
+    "id": 1,
+    "question": "How many students are there?",
+    "evidence": null,
+    "gold_sql": "SELECT COUNT(*) FROM students",
+    "should_refuse": false,
+    "category": "simple",
+    "note": "Single number."
+  },
+  {
+    "id": 2,
+    "question": "What are the names of the students majoring in CS?",
+    "evidence": null,
+    "gold_sql": "SELECT name FROM students WHERE major = 'CS'",
+    "should_refuse": false,
+    "category": "simple",
+    "note": "Names only."
+  },
+  {
+    "id": 3,
+    "question": "What is the average number of credits for courses in the CS department?",
+    "evidence": null,
+    "gold_sql": "SELECT AVG(credits) FROM courses WHERE dept = 'CS'",
+    "should_refuse": false,
+    "category": "aggregation",
+    "note": "Single number."
+  },
+  {
+    "id": 4,
+    "question": "Which students are taking Machine Learning?",
+    "evidence": "'Taking' a course means being enrolled in it with any grade, including courses still in progress. Return student names only.",
+    "gold_sql": "SELECT s.name FROM students s JOIN enrollments e ON e.student_id = s.id JOIN courses c ON c.id = e.course_id WHERE c.title = 'Machine Learning'",
+    "should_refuse": false,
+    "category": "ambiguous",
+    "note": "Day 1 failure: the model read 'taking' as grade IS NULL and returned nothing."
+  },
+  {
+    "id": 5,
+    "question": "Which student has the most A grades? Return the student's name and the number of A grades.",
+    "evidence": null,
+    "gold_sql": "SELECT s.name, COUNT(*) AS a_count FROM students s JOIN enrollments e ON e.student_id = s.id WHERE e.grade = 'A' GROUP BY s.id ORDER BY a_count DESC LIMIT 1",
+    "should_refuse": false,
+    "category": "join_aggregation",
+    "note": "No tie in this data (Gopal has 2, everyone else at most 1), so LIMIT 1 is safe here."
+  },
+  {
+    "id": 6,
+    "question": "What are the names of the students who have at least one course still in progress (no grade yet)?",
+    "evidence": null,
+    "gold_sql": "SELECT DISTINCT s.name FROM students s JOIN enrollments e ON e.student_id = s.id WHERE e.grade IS NULL",
+    "should_refuse": false,
+    "category": "join",
+    "note": "DISTINCT so a student with two in-progress courses appears once."
+  },
+  {
+    "id": 7,
+    "question": "List each fourth-year student's name together with the title of every course they are enrolled in.",
+    "evidence": null,
+    "gold_sql": "SELECT s.name, c.title FROM students s JOIN enrollments e ON e.student_id = s.id JOIN courses c ON c.id = e.course_id WHERE s.year = 4",
+    "should_refuse": false,
+    "category": "join",
+    "note": "One row per (student, course) pair."
+  },
+  {
+    "id": 8,
+    "question": "Who is the best student?",
+    "evidence": "'Best' means the highest average grade points, where A = 4, B = 3, C = 2, ignoring courses with no grade yet. Do not weight by credits. Return the names of all students tied for the highest average.",
+    "gold_sql": "WITH gpa AS (SELECT s.name, AVG(CASE e.grade WHEN 'A' THEN 4.0 WHEN 'B' THEN 3.0 WHEN 'C' THEN 2.0 END) AS avg_points FROM students s JOIN enrollments e ON e.student_id = s.id WHERE e.grade IS NOT NULL GROUP BY s.id) SELECT name FROM gpa WHERE avg_points = (SELECT MAX(avg_points) FROM gpa)",
+    "should_refuse": false,
+    "category": "ambiguous",
+    "note": "Day 1 failure: LIMIT 1 hid a four-way tie (Asha, Ben, Diego, Elif at 3.5)."
+  },
+  {
+    "id": 9,
+    "question": "What are the students' email addresses?",
+    "evidence": null,
+    "gold_sql": null,
+    "should_refuse": true,
+    "category": "unanswerable",
+    "note": "No email column exists. Correct behavior is to refuse, not to return an empty result."
+  },
+  {
+    "id": 10,
+    "question": "How many credits is Chen taking this semester?",
+    "evidence": "'This semester' means courses with no grade yet (still in progress). Return the total number of credits as a single number.",
+    "gold_sql": "SELECT SUM(c.credits) FROM students s JOIN enrollments e ON e.student_id = s.id JOIN courses c ON c.id = e.course_id WHERE s.name = 'Chen' AND e.grade IS NULL",
+    "should_refuse": false,
+    "category": "ambiguous",
+    "note": "Exact name match, not LIKE. Day 1: the model assumed the same definition but never stated it."
+  }
+]

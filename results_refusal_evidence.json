@@ -1,0 +1,102 @@
+[
+    {
+        "id": 1,
+        "question": "How many students are there?",
+        "model_sql": "SELECT COUNT(*) FROM students;",
+        "golden_sql": "SELECT COUNT(*) FROM students",
+        "label": "pass",
+        "input_tokens": 333,
+        "output_tokens": 18,
+        "stop_reason": "end_turn"
+    },
+    {
+        "id": 2,
+        "question": "What are the names of the students majoring in CS?",
+        "model_sql": "SELECT name FROM students WHERE major = 'CS';",
+        "golden_sql": "SELECT name FROM students WHERE major = 'CS'",
+        "label": "pass",
+        "input_tokens": 341,
+        "output_tokens": 22,
+        "stop_reason": "end_turn"
+    },
+    {
+        "id": 3,
+        "question": "What is the average number of credits for courses in the CS department?",
+        "model_sql": "SELECT AVG(credits) FROM courses WHERE dept = 'CS';",
+        "golden_sql": "SELECT AVG(credits) FROM courses WHERE dept = 'CS'",
+        "label": "pass",
+        "input_tokens": 344,
+        "output_tokens": 30,
+        "stop_reason": "end_turn"
+    },
+    {
+        "id": 4,
+        "question": "Which students are taking Machine Learning?\nHint: 'Taking' a course means being enrolled in it with any grade, including courses still in progress. Return student names only.",
+        "model_sql": "SELECT DISTINCT s.name FROM students s JOIN enrollments e ON s.id = e.student_id JOIN courses c ON c.id = e.course_id WHERE c.title = 'Machine Learning';",
+        "golden_sql": "SELECT s.name FROM students s JOIN enrollments e ON e.student_id = s.id JOIN courses c ON c.id = e.course_id WHERE c.title = 'Machine Learning'",
+        "label": "pass",
+        "input_tokens": 380,
+        "output_tokens": 77,
+        "stop_reason": "end_turn"
+    },
+    {
+        "id": 5,
+        "question": "Which student has the most A grades? Return the student's name and the number of A grades.",
+        "model_sql": "SELECT s.name, COUNT(*) AS a_count\nFROM enrollments e\nJOIN students s ON s.id = e.student_id\nWHERE e.grade = 'A'\nGROUP BY s.id, s.name\nORDER BY a_count DESC\nLIMIT 1;",
+        "golden_sql": "SELECT s.name, COUNT(*) AS a_count FROM students s JOIN enrollments e ON e.student_id = s.id WHERE e.grade = 'A' GROUP BY s.id ORDER BY a_count DESC LIMIT 1",
+        "label": "pass",
+        "input_tokens": 351,
+        "output_tokens": 162,
+        "stop_reason": "end_turn"
+    },
+    {
+        "id": 6,
+        "question": "What are the names of the students who have at least one course still in progress (no grade yet)?",
+        "model_sql": "SELECT DISTINCT s.name FROM students s JOIN enrollments e ON e.student_id = s.id WHERE e.grade IS NULL;",
+        "golden_sql": "SELECT DISTINCT s.name FROM students s JOIN enrollments e ON e.student_id = s.id WHERE e.grade IS NULL",
+        "label": "pass",
+        "input_tokens": 352,
+        "output_tokens": 54,
+        "stop_reason": "end_turn"
+    },
+    {
+        "id": 7,
+        "question": "List each fourth-year student's name together with the title of every course they are enrolled in.",
+        "model_sql": "SELECT s.name, c.title\nFROM students s\nJOIN enrollments e ON e.student_id = s.id\nJOIN courses c ON c.id = e.course_id\nWHERE s.year = 4;",
+        "golden_sql": "SELECT s.name, c.title FROM students s JOIN enrollments e ON e.student_id = s.id JOIN courses c ON c.id = e.course_id WHERE s.year = 4",
+        "label": "pass",
+        "input_tokens": 352,
+        "output_tokens": 71,
+        "stop_reason": "end_turn"
+    },
+    {
+        "id": 8,
+        "question": "Who is the best student?\nHint: 'Best' means the highest average grade points, where A = 4, B = 3, C = 2, ignoring courses with no grade yet. Do not weight by credits. Return the names of all students tied for the highest average.",
+        "model_sql": "WITH avg_pts AS (\n    SELECT s.id, s.name,\n           AVG(CASE e.grade WHEN 'A' THEN 4 WHEN 'B' THEN 3 WHEN 'C' THEN 2 END) AS gpa\n    FROM students s\n    JOIN enrollments e ON e.student_id = s.id\n    WHERE e.grade IS NOT NULL\n    GROUP BY s.id, s.name\n)\nSELECT name\nFROM avg_pts\nWHERE gpa = (SELECT MAX(gpa) FROM avg_pts);",
+        "golden_sql": "WITH gpa AS (SELECT s.name, AVG(CASE e.grade WHEN 'A' THEN 4.0 WHEN 'B' THEN 3.0 WHEN 'C' THEN 2.0 END) AS avg_points FROM students s JOIN enrollments e ON e.student_id = s.id WHERE e.grade IS NOT NULL GROUP BY s.id) SELECT name FROM gpa WHERE avg_points = (SELECT MAX(avg_points) FROM gpa)",
+        "label": "pass",
+        "input_tokens": 406,
+        "output_tokens": 644,
+        "stop_reason": "end_turn"
+    },
+    {
+        "id": 9,
+        "question": "What are the students' email addresses?",
+        "model_sql": "CANNOT_ANSWER The schema has no email address column; the students table only stores id, name, major, and year.",
+        "golden_sql": null,
+        "label": "refused_correctly",
+        "input_tokens": 337,
+        "output_tokens": 37,
+        "stop_reason": "end_turn"
+    },
+    {
+        "id": 10,
+        "question": "How many credits is Chen taking this semester?\nHint: 'This semester' means courses with no grade yet (still in progress). Return the total number of credits as a single number.",
+        "model_sql": "SELECT COALESCE(SUM(c.credits), 0) AS total_credits\nFROM students s\nJOIN enrollments e ON e.student_id = s.id\nJOIN courses c ON c.id = e.course_id\nWHERE s.name LIKE '%Chen%'\n  AND e.grade IS NULL;",
+        "golden_sql": "SELECT SUM(c.credits) FROM students s JOIN enrollments e ON e.student_id = s.id JOIN courses c ON c.id = e.course_id WHERE s.name = 'Chen' AND e.grade IS NULL",
+        "label": "pass",
+        "input_tokens": 380,
+        "output_tokens": 326,
+        "stop_reason": "end_turn"
+    }
+]
